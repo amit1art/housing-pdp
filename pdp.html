@@ -301,6 +301,64 @@ html,body{background:#dddde8;font-family:'Rubik',sans-serif;min-height:100vh;dis
 .btn-vp{flex:1;height:40px;border-radius:8px;border:1.5px solid var(--brand);color:var(--brand);font-size:14px;font-weight:500;background:var(--white);cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:'Rubik',sans-serif}
 .btn-cs{flex:1;height:40px;border-radius:8px;background:var(--brand);color:#fff;font-size:14px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;border:none;font-family:'Rubik',sans-serif}
 
+/* ══════════════════════════════════
+   QUICK VIEW PDP (bottom sheet)
+══════════════════════════════════ */
+.qv-ov{display:none;position:absolute;inset:0;z-index:420;pointer-events:none}
+.qv-ov.show{display:block;pointer-events:auto}
+.qv-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .32s ease}
+.qv-ov.show .qv-backdrop{opacity:1}
+.qv-sheet{position:absolute;left:0;right:0;bottom:0;max-height:90vh;background:var(--white);border-radius:20px 20px 0 0;transform:translateY(105%);transition:transform .4s cubic-bezier(.25,.46,.45,.94);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -12px 48px rgba(0,0,0,.18)}
+.qv-ov.show .qv-sheet{transform:translateY(0)}
+.qv-hwrap{flex-shrink:0;padding:10px 0 4px;display:flex;flex-direction:column;align-items:center;gap:8px;touch-action:none}
+.qv-hpill{width:40px;height:5px;background:#d8d9e0;border-radius:3px}
+.qv-toprow{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 12px 8px}
+.qv-label{font-size:11px;font-weight:600;color:var(--g4);text-transform:uppercase;letter-spacing:.6px}
+.qv-x{width:36px;height:36px;border-radius:50%;border:none;background:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.qv-scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.qv-scroll::-webkit-scrollbar{display:none}
+.qv-hero{position:relative;width:100%;height:200px;background:var(--bg);flex-shrink:0}
+.qv-hero img{width:100%;height:100%;object-fit:cover}
+.qv-hero-grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,transparent 45%,transparent 70%,rgba(0,0,0,.25) 100%)}
+.qv-hero-top{position:absolute;top:0;left:0;right:0;padding:10px 12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.qv-hero-top>*{pointer-events:auto}
+.qv-wish{width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.95);box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.qv-wish.on{background:var(--brand)}
+.qv-wish.on svg path{fill:#fff;stroke:#fff}
+.qv-phoc{height:28px;padding:0 10px;border-radius:999px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);display:flex;align-items:center;gap:5px;font-size:10px;font-weight:500;color:#fff}
+.qv-hero-btm{position:absolute;bottom:12px;left:12px;right:12px;display:flex;align-items:flex-end;justify-content:space-between}
+.qv-dots{display:flex;gap:4px}
+.qv-dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.45)}
+.qv-dot.on{width:14px;border-radius:6px;background:#fff}
+.qv-roomtag{padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);font-size:10px;font-weight:500;color:#fff}
+.qv-body{padding:14px 16px 12px}
+.qv-badges{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.qv-bdg{height:22px;border-radius:999px;padding:0 9px;display:inline-flex;align-items:center;font-size:10px;font-weight:500;border:1px solid var(--stroke);color:var(--g3)}
+.qv-bdg.rera{color:var(--green);border-color:rgba(15,132,88,.35);background:rgba(15,132,88,.08)}
+.qv-bdg.resale{color:var(--g1)}
+.qv-bdg.newl{color:var(--red);border-color:rgba(232,0,103,.25);background:#fff5f9;font-weight:600}
+.qv-bdg.drop{color:var(--green);border-color:rgba(15,132,88,.35);background:#edfff8;font-weight:600}
+.qv-name{font-size:18px;font-weight:700;color:var(--g1);line-height:1.25;margin-bottom:6px}
+.qv-addr{font-size:12px;color:var(--g4);line-height:1.45;margin-bottom:12px}
+.qv-maplink{font-size:12px;font-weight:500;color:var(--brand);white-space:nowrap;cursor:default}
+.qv-price-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.qv-price{font-size:22px;font-weight:700;color:var(--g1)}
+.qv-psq{font-size:12px;color:var(--g4)}
+.qv-rpill{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:#edfff8;font-size:11px;font-weight:500;color:var(--green)}
+.qv-cfg{font-size:12px;color:var(--g4);margin-bottom:14px}
+.qv-specrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:14px;font-size:12px;color:var(--g2);font-weight:500}
+.qv-sdot{width:3px;height:3px;border-radius:50%;background:var(--stroke)}
+.qv-rera-mini{margin-bottom:14px;padding:8px 10px;background:#eaf3ff;border-radius:8px;display:flex;align-items:center;gap:6px;font-size:10px;color:var(--info)}
+.qv-seller{display:flex;align-items:center;gap:10px;padding:12px;background:var(--bg);border-radius:12px;margin-bottom:8px}
+.qv-sav{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.qv-sn{font-size:14px;font-weight:500;color:var(--g1)}
+.qv-sr{font-size:12px;color:var(--g4)}
+.qv-vph{margin-left:auto;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--brand);font-size:11px;font-weight:500;color:var(--brand);background:var(--white);cursor:pointer;font-family:'Rubik',sans-serif;white-space:nowrap}
+.qv-hint{font-size:11px;color:var(--g5);text-align:center;padding:0 16px 10px;line-height:1.4}
+.qv-foot{flex-shrink:0;padding:12px 16px 16px;background:var(--white);border-top:1px solid var(--stroke);display:flex;gap:8px;box-shadow:0 -4px 20px rgba(0,0,0,.06)}
+.qv-b-full{flex:1;height:44px;border-radius:10px;border:1.5px solid var(--brand);background:var(--white);color:var(--brand);font-size:13px;font-weight:600;cursor:pointer;font-family:'Rubik',sans-serif}
+.qv-b-pri{flex:1;height:44px;border-radius:10px;border:none;background:var(--brand);color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:'Rubik',sans-serif}
+
 /* BSV OVERLAY */
 .bsv-ov{display:none;position:absolute;inset:0;backdrop-filter:blur(12px);background:rgba(0,0,0,.7);z-index:500;align-items:center;justify-content:center}
 .bsv-ov.show{display:flex}
@@ -393,7 +451,7 @@ html,body{background:#dddde8;font-family:'Rubik',sans-serif;min-height:100vh;dis
   <div class="srp-list">
 
     <!-- Card 1: Resale / Owner / Verified -->
-    <div class="pcard" onclick="openPDP()">
+    <div class="pcard" onclick="openQuickView(1)">
       <div class="pcard-img">
         <img src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=720&q=80" alt=""/>
         <span class="cbadge cbadge-resale">Resale</span>
@@ -424,7 +482,7 @@ html,body{background:#dddde8;font-family:'Rubik',sans-serif;min-height:100vh;dis
     </div>
 
     <!-- Card 2: New Project / Builder / Premium -->
-    <div class="pcard" onclick="openPDP2direct()">
+    <div class="pcard" onclick="openQuickView(2)">
       <div class="pcard-img">
         <img src="https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=720&q=80" alt=""/>
         <span class="cbadge cbadge-new">New Project</span>
@@ -465,7 +523,7 @@ html,body{background:#dddde8;font-family:'Rubik',sans-serif;min-height:100vh;dis
     </div>
 
     <!-- Card 3: Agent -->
-    <div class="pcard" onclick="openPDP()">
+    <div class="pcard" onclick="openQuickView(3)">
       <div class="pcard-img">
         <img src="https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?w=720&q=80" alt=""/>
         <span class="cbadge cbadge-resale">Resale</span>
@@ -489,7 +547,7 @@ html,body{background:#dddde8;font-family:'Rubik',sans-serif;min-height:100vh;dis
     </div>
 
     <!-- Card 4: Owner / Price Drop -->
-    <div class="pcard" onclick="openPDP()">
+    <div class="pcard" onclick="openQuickView(4)">
       <div class="pcard-img">
         <img src="https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=720&q=80" alt=""/>
         <span class="cbadge cbadge-resale">Resale</span>
@@ -911,9 +969,209 @@ html,body{background:#dddde8;font-family:'Rubik',sans-serif;min-height:100vh;dis
 
 </div><!-- /pdp2-page -->
 
+<!-- ══════════════════════════════════
+     QUICK VIEW PDP (sheet)
+══════════════════════════════════ -->
+<div class="qv-ov" id="qv-ov" aria-hidden="true">
+  <div class="qv-backdrop" onclick="closeQuickView()"></div>
+  <div class="qv-sheet" id="qv-sheet" role="dialog" aria-modal="true" aria-labelledby="qv-name">
+    <div class="qv-hwrap" id="qv-drag-zone">
+      <div class="qv-hpill"></div>
+      <div class="qv-toprow">
+        <span class="qv-label">Quick view</span>
+        <button type="button" class="qv-x" onclick="closeQuickView()" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 2l10 10M12 2L2 12" stroke="#222" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="qv-scroll" id="qv-scroll">
+      <div class="qv-hero">
+        <img id="qv-img" src="" alt=""/>
+        <div class="qv-hero-grad"></div>
+        <div class="qv-hero-top">
+          <span></span>
+          <button type="button" class="qv-wish" id="qv-wish" onclick="document.getElementById('qv-wish').classList.toggle('on')">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 14S2.5 10 2.5 5.5a3.2 3.2 0 0 1 5.5-2.2A3.2 3.2 0 0 1 13.5 5.5C13.5 10 8 14 8 14Z" stroke="#222" stroke-width="1.1" fill="none"/></svg>
+          </button>
+        </div>
+        <div class="qv-hero-btm">
+          <div class="qv-phoc">
+            <svg width="11" height="11" viewBox="0 0 10 10" fill="none"><path d="M3.5 1.5h3l.8.8H9a.4.4 0 0 1 .4.4v4.7a.4.4 0 0 1-.4.4H1a.4.4 0 0 1-.4-.4V2.7a.4.4 0 0 1 .4-.4h1.7l.8-.8Z" stroke="white" stroke-width=".8"/><circle cx="5" cy="4.3" r="1.2" stroke="white" stroke-width=".8"/></svg>
+            <span id="qv-pcount">12</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="qv-dots" id="qv-dots"><div class="qv-dot on"></div><div class="qv-dot"></div><div class="qv-dot"></div></div>
+            <div class="qv-roomtag" id="qv-roomtag">Living room</div>
+          </div>
+        </div>
+      </div>
+      <div class="qv-body">
+        <div class="qv-badges" id="qv-badges"></div>
+        <h2 class="qv-name" id="qv-name">—</h2>
+        <p class="qv-addr" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px"><span id="qv-addr" style="flex:1;color:var(--g4);font-size:12px;line-height:1.45">—</span><span class="qv-maplink" style="flex-shrink:0;padding-top:1px">Map</span></p>
+        <div class="qv-price-row">
+          <span class="qv-price" id="qv-price">—</span>
+          <span class="qv-psq" id="qv-psq"></span>
+          <span class="qv-rpill" id="qv-rating" style="display:none"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M5 1l1.12 2.27L9 3.64l-2 1.95.47 2.76L5 7.11 2.53 8.35 3 5.59 1 3.64l2.88-.37L5 1Z" fill="#0f8458"/></svg> <span id="qv-rnum"></span></span>
+        </div>
+        <p class="qv-cfg" id="qv-cfg"></p>
+        <div class="qv-specrow" id="qv-specs"></div>
+        <div class="qv-rera-mini" id="qv-rera" style="display:none"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><circle cx="5" cy="5" r="4.5" stroke="#0a5fc8" stroke-width=".9"/><path d="M5 3v3M5 7.5v.5" stroke="#0a5fc8" stroke-width="1" stroke-linecap="round"/></svg> <span id="qv-rera-t"></span></div>
+        <div class="qv-seller">
+          <div class="qv-sav" id="qv-sav">—</div>
+          <div style="flex:1;min-width:0">
+            <div class="qv-sn" id="qv-seller-name">—</div>
+            <div class="qv-sr" id="qv-seller-role">—</div>
+          </div>
+          <button type="button" class="qv-vph">View phone</button>
+        </div>
+      </div>
+    </div>
+    <p class="qv-hint">Swipe down on the handle to close, or open the full listing for photos and details.</p>
+    <div class="qv-foot">
+      <button type="button" class="qv-b-full" onclick="openFullFromQuickView()">View full details</button>
+      <button type="button" class="qv-b-pri" onclick="contactFromQuickView()">Contact seller</button>
+    </div>
+  </div>
+</div>
+
 </div><!-- /phone -->
 
 <script>
+// ── QUICK VIEW PDP (bottom sheet) ──
+var currentQvCard=1;
+var qvData={
+  1:{
+    img:'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=720&q=80',
+    photos:14,dots:5,room:'Living room',wish:true,
+    badges:[{cls:'rera',t:'RERA'},{cls:'resale',t:'Resale'},{cls:'',t:'Ready to Move'}],
+    name:'Mantri Serene',
+    addr:'5th Block, Koramangala, Bengaluru South · 2.1 km from Silk Board Metro',
+    price:'₹1.25 Cr',psqft:'(₹8,620/sq.ft)',rating:'4.2',
+    cfg:'3 BHK Apartment · 1,450 sq.ft · 4th of 14',
+    specs:['3 BHK','1,450 sq.ft','4th floor','Semi-furnished'],
+    rera:'RERA: PRM/KA/RERA/1251/309',
+    sav:{l:'RK',bg:'#f1ebff',fg:'#5e23dc'},seller:'Rajesh Kumar',role:'Owner · Verified',
+    full:'pdp1',contact:'bsv'
+  },
+  2:{
+    img:'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=720&q=80',
+    photos:9,dots:4,room:'Elevation',wish:false,
+    badges:[{cls:'newl',t:'New Launch'},{cls:'rera',t:'RERA'},{cls:'',t:'Possession 2027'}],
+    name:'Prestige Sunrise Park',
+    addr:'Electronic City Phase 1, Bengaluru · Near NICE Road Interchange',
+    price:'₹1.85 Cr',psqft:'(₹11,200/sq.ft)',rating:'4.5',
+    cfg:'2, 3, 4 BHK Apartment',
+    specs:['3 BHK','1,650 sq.ft','10th floor','Ready to move'],
+    rera:'',
+    sav:{l:'PG',bg:'#eaf3ff',fg:'#0a5fc8'},seller:'Prestige Group',role:'Builder',
+    full:'pdp2',contact:'none'
+  },
+  3:{
+    img:'https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?w=720&q=80',
+    photos:7,dots:3,room:'Balcony view',wish:false,
+    badges:[{cls:'rera',t:'RERA'},{cls:'resale',t:'Resale'}],
+    name:'Salarpuria Sattva',
+    addr:'HSR Layout, Sector 2, Bengaluru · Near BDA Complex',
+    price:'₹97 L',psqft:'(₹7,580/sq.ft)',rating:'4.1',
+    cfg:'3 BHK Apartment · 1,280 sq.ft · 2nd of 12',
+    specs:['3 BHK','1,280 sq.ft','2nd floor','Furnished'],
+    rera:'',
+    sav:{l:'AP',bg:'#f2f3f8',fg:'#434343'},seller:'Anand Properties',role:'Agent · 12 listings',
+    full:'pdp1',contact:'none'
+  },
+  4:{
+    img:'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=720&q=80',
+    photos:5,dots:3,room:'Exterior',wish:false,
+    badges:[{cls:'rera',t:'RERA'},{cls:'resale',t:'Resale'},{cls:'drop',t:'Price drop'}],
+    name:'3 BHK Independent House, BTM',
+    addr:'BTM Layout 2nd Stage, Bengaluru · Near Total Mall',
+    price:'₹1.10 Cr',psqft:'(₹7,970/sq.ft)',rating:'4.0',
+    cfg:'3 BHK · 1,380 sq.ft · G+1 · East facing',
+    specs:['3 BHK','1,380 sq.ft','G+1','East facing'],
+    rera:'RERA: PRM/KA/RERA/1251/441',
+    sav:{l:'SM',bg:'#f1ebff',fg:'#5e23dc'},seller:'Sunita Mehta',role:'Owner',
+    full:'pdp1',contact:'none'
+  }
+};
+function fillQuickView(id){
+  var d=qvData[id];if(!d)return;
+  currentQvCard=id;
+  document.getElementById('qv-img').src=d.img;
+  document.getElementById('qv-pcount').textContent=String(d.photos);
+  document.getElementById('qv-roomtag').textContent=d.room;
+  document.getElementById('qv-name').textContent=d.name;
+  document.getElementById('qv-addr').textContent=d.addr;
+  document.getElementById('qv-price').textContent=d.price;
+  document.getElementById('qv-psq').textContent=d.psqft;
+  document.getElementById('qv-cfg').textContent='('+d.cfg+')';
+  var rp=document.getElementById('qv-rating');
+  if(d.rating){rp.style.display='inline-flex';document.getElementById('qv-rnum').textContent=d.rating;}
+  else{rp.style.display='none';}
+  var specsEl=document.getElementById('qv-specs');
+  specsEl.innerHTML='';
+  d.specs.forEach(function(s,i){
+    if(i){var dot=document.createElement('span');dot.className='qv-sdot';specsEl.appendChild(dot);}
+    var sp=document.createElement('span');sp.textContent=s;specsEl.appendChild(sp);
+  });
+  var rr=document.getElementById('qv-rera');
+  if(d.rera){rr.style.display='flex';document.getElementById('qv-rera-t').textContent=d.rera;}
+  else{rr.style.display='none';}
+  var bd=document.getElementById('qv-badges');
+  bd.innerHTML='';
+  d.badges.forEach(function(b){
+    var el=document.createElement('span');
+    el.className='qv-bdg'+(b.cls?' '+b.cls:'');
+    el.textContent=b.t;
+    bd.appendChild(el);
+  });
+  var w=document.getElementById('qv-wish');
+  w.classList.toggle('on',!!d.wish);
+  var sav=document.getElementById('qv-sav');
+  sav.textContent=d.sav.l;
+  sav.style.background=d.sav.bg;
+  sav.style.color=d.sav.fg;
+  document.getElementById('qv-seller-name').textContent=d.seller;
+  document.getElementById('qv-seller-role').textContent=d.role;
+  var dots=document.getElementById('qv-dots');
+  dots.innerHTML='';
+  for(var i=0;i<d.dots;i++){
+    var di=document.createElement('div');
+    di.className='qv-dot'+(i===0?' on':'');
+    dots.appendChild(di);
+  }
+  document.getElementById('qv-scroll').scrollTop=0;
+}
+function openQuickView(id){
+  fillQuickView(id);
+  var ov=document.getElementById('qv-ov');
+  ov.classList.add('show');
+  ov.setAttribute('aria-hidden','false');
+}
+function closeQuickView(){
+  var ov=document.getElementById('qv-ov');
+  ov.classList.remove('show');
+  ov.setAttribute('aria-hidden','true');
+}
+function openFullFromQuickView(){
+  var id=currentQvCard;
+  closeQuickView();
+  setTimeout(function(){
+    if(qvData[id].full==='pdp2')openPDP2direct();
+    else openPDP();
+  },280);
+}
+function contactFromQuickView(){
+  var id=currentQvCard;
+  var kind=qvData[id].contact;
+  closeQuickView();
+  setTimeout(function(){
+    if(qvData[id].full==='pdp2'){openPDP2direct();return;}
+    openPDP();
+    if(kind==='bsv')setTimeout(function(){document.getElementById('bsvOv').classList.add('show');},420);
+  },280);
+}
+
 // ── PAGE NAVIGATION ──
 var pdp2FromPdp1=false;
 function openPDP(){
@@ -1033,6 +1291,18 @@ function pickSort(el){
   var d=document.createElement('div');d.className='radio-dot';r.appendChild(d);
   setTimeout(function(){document.getElementById('sortSheet').classList.remove('show')},300);
 }
-</script>
+
+// ── QUICK VIEW: swipe down on handle to close ──
+(function(){
+  var z=document.getElementById('qv-drag-zone');
+  if(!z)return;
+  var sy=0,dragging=false;
+  z.addEventListener('touchstart',function(e){sy=e.touches[0].clientY;dragging=true},{passive:true});
+  z.addEventListener('touchmove',function(e){
+    if(!dragging)return;
+    if(e.touches[0].clientY-sy>52){dragging=false;closeQuickView();}
+  },{passive:true});
+  z.addEventListener('touchend',function(){dragging=false},{passive:true});
+})();
 </body>
 </html>
