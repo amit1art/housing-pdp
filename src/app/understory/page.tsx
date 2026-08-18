@@ -3,207 +3,6 @@
 // @ts-nocheck
 /* eslint-disable */
 import { useEffect, useRef, useCallback } from "react";
-import * as THREE from "three";
-
-/* ------------------------------------------------------------------ */
-/*  Shared terrain math — the JS mirror of the GLSL terrain() below.  */
-/*  Anchors are placed by calling this, so the glass cards tether to  */
-/*  exactly the ground the shader draws.                              */
-/* ------------------------------------------------------------------ */
-
-function fractf(x: number) {
-  return x - Math.floor(x);
-}
-
-function hashJS(x: number, y: number) {
-  let px = fractf(x * 123.34);
-  let py = fractf(y * 456.21);
-  const d = px * (px + 45.32) + py * (py + 45.32);
-  px += d;
-  py += d;
-  return fractf(px * py);
-}
-
-function noiseJS(x: number, y: number) {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = x - ix;
-  const fy = y - iy;
-  const a = hashJS(ix, iy);
-  const b = hashJS(ix + 1, iy);
-  const c = hashJS(ix, iy + 1);
-  const d = hashJS(ix + 1, iy + 1);
-  const ux = fx * fx * (3 - 2 * fx);
-  const uy = fy * fy * (3 - 2 * fy);
-  return a + (b - a) * ux + (c - a) * uy * (1 - ux) + (d - b) * ux * uy;
-}
-
-function fbmJS(x: number, y: number) {
-  let value = 0;
-  let amplitude = 0.5;
-  for (let i = 0; i < 5; i++) {
-    value += amplitude * noiseJS(x, y);
-    x *= 2;
-    y *= 2;
-    amplitude *= 0.5;
-  }
-  return value;
-}
-
-function terrainHeightJS(x: number, y: number) {
-  return fbmJS(x * 0.045, y * 0.045) * 7.0 + fbmJS(x * 0.18, y * 0.18) * 1.2 - 2.2;
-}
-
-/* ------------------------------------------------------------------ */
-/*  GLSL — the same hash / value-noise / fbm, written once and shared */
-/*  between the vertex and fragment shaders as a string.              */
-/* ------------------------------------------------------------------ */
-
-const NOISE_GLSL = `
-  float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-  }
-  float vnoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    float a = hash(i);
-    float b = hash(i + vec2(1.0, 0.0));
-    float c = hash(i + vec2(0.0, 1.0));
-    float d = hash(i + vec2(1.0, 1.0));
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
-  }
-  float fbm(vec2 p) {
-    float value = 0.0;
-    float amplitude = 0.5;
-    for (int i = 0; i < 5; i++) {
-      value += amplitude * vnoise(p);
-      p *= 2.0;
-      amplitude *= 0.5;
-    }
-    return value;
-  }
-  float terrainHeight(vec2 p) {
-    return fbm(p * 0.045) * 7.0 + fbm(p * 0.18) * 1.2 - 2.2;
-  }
-`;
-
-const TERRAIN_VERTEX = `
-  precision highp float;
-  varying vec3 vWorldPos;
-  varying vec3 vWorldNormal;
-  varying float vHeight;
-
-  ${NOISE_GLSL}
-
-  void main() {
-    vec2 p = position.xy;
-    float h = terrainHeight(p);
-
-    float eps = 0.4;
-    float hL = terrainHeight(p - vec2(eps, 0.0));
-    float hR = terrainHeight(p + vec2(eps, 0.0));
-    float hD = terrainHeight(p - vec2(0.0, eps));
-    float hU = terrainHeight(p + vec2(0.0, eps));
-    vec3 nLocal = normalize(vec3(hL - hR, hD - hU, 2.0 * eps));
-
-    vec3 displaced = vec3(p.x, p.y, h);
-    vec4 worldPos4 = modelMatrix * vec4(displaced, 1.0);
-
-    vWorldPos = worldPos4.xyz;
-    vWorldNormal = normalize((modelMatrix * vec4(nLocal, 0.0)).xyz);
-    vHeight = h;
-
-    gl_Position = projectionMatrix * viewMatrix * worldPos4;
-  }
-`;
-
-const TERRAIN_FRAGMENT = `
-  precision highp float;
-  varying vec3 vWorldPos;
-  varying vec3 vWorldNormal;
-  varying float vHeight;
-
-  uniform float uTime;
-  uniform float uSunX;
-  uniform vec2 uAnchors[3];
-  uniform float uLevels[3];
-
-  ${NOISE_GLSL}
-
-  void main() {
-    vec3 peat = vec3(0.0314, 0.0510, 0.0431);
-    vec3 loam = vec3(0.0627, 0.1020, 0.0824);
-    vec3 moss = vec3(0.4863, 0.6039, 0.4196);
-    vec3 lichen = vec3(0.7804, 0.8471, 0.6588);
-    vec3 chanterelle = vec3(0.8784, 0.6941, 0.3608);
-
-    vec2 xz = vWorldPos.xz;
-    float clumpA = fbm(xz * 0.05);
-    float clumpB = fbm(xz * 0.32);
-    float clump = clamp(clumpA * 0.65 + clumpB * 0.35, 0.0, 1.0);
-    vec3 color = mix(loam, moss, smoothstep(0.25, 0.75, clump));
-
-    float fine = fbm(xz * 1.6);
-    float highlight = smoothstep(0.55, 0.88, fine) * smoothstep(0.72, 0.97, vWorldNormal.y);
-    color = mix(color, lichen, highlight * 0.75);
-
-    vec3 sunDir = normalize(vec3(uSunX * 1.1, 0.68, 0.32));
-    vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    vec3 halfV = normalize(sunDir + viewDir);
-    float diff = max(dot(vWorldNormal, sunDir), 0.0);
-    float spec = pow(max(dot(vWorldNormal, halfV), 0.0), 28.0);
-    float wetness = smoothstep(2.0, -3.2, vHeight);
-    spec *= mix(0.2, 1.6, wetness);
-    color += lichen * spec * 0.55;
-    color *= (0.38 + 0.62 * diff);
-
-    for (int i = 0; i < 3; i++) {
-      float d = distance(xz, uAnchors[i]);
-      float ring = smoothstep(2.8, 2.1, d) - smoothstep(2.1, 1.3, d);
-      float pulse = 0.5 + 0.5 * sin(uTime * 3.2 - d * 2.4);
-      color += chanterelle * ring * uLevels[i] * pulse * 1.6;
-    }
-
-    float dist = length(vWorldPos - cameraPosition);
-    float fog = 1.0 - exp(-dist * 0.028);
-    color = mix(color, peat, clamp(fog, 0.0, 1.0));
-
-    gl_FragColor = vec4(color, 1.0);
-  }
-`;
-
-const SPORE_VERTEX = `
-  precision highp float;
-  attribute float aSeed;
-  uniform float uTime;
-  uniform float uPixelRatio;
-  varying float vAlpha;
-  void main() {
-    vec3 p = position;
-    float speed = 0.5 + aSeed * 0.9;
-    float range = 34.0;
-    p.y = mod(position.y + uTime * speed, range) - range * 0.5;
-    p.x += sin(uTime * 0.12 + aSeed * 12.0) * 1.4;
-    vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
-    gl_PointSize = (2.2 + aSeed * 2.6) * uPixelRatio * (70.0 / max(-mvPosition.z, 0.001));
-    vAlpha = 0.25 + 0.55 * aSeed;
-    gl_Position = projectionMatrix * mvPosition;
-  }
-`;
-
-const SPORE_FRAGMENT = `
-  precision mediump float;
-  varying float vAlpha;
-  void main() {
-    float d = distance(gl_PointCoord, vec2(0.5));
-    if (d > 0.5) discard;
-    float a = smoothstep(0.5, 0.0, d) * vAlpha;
-    gl_FragColor = vec4(0.7804, 0.8471, 0.6588, a);
-  }
-`;
 
 /* ------------------------------------------------------------------ */
 /*  Content                                                            */
@@ -219,8 +18,8 @@ const STRATA = [
     hint: "Hover to bring the canopy down.",
     style: { left: "6%", top: "46%" },
     float: { duration: "7.4s", delay: "0s" },
-    localX: -7,
-    localY: -4,
+    // Anchor point on the video, in percent of the viewport.
+    anchor: { x: 20, y: 80 },
   },
   {
     key: "understory",
@@ -231,8 +30,7 @@ const STRATA = [
     hint: "Hover to open the understory.",
     style: { left: "38%", top: "60%" },
     float: { duration: "8.6s", delay: "1.1s" },
-    localX: 0.5,
-    localY: 2,
+    anchor: { x: 47, y: 90 },
   },
   {
     key: "forest-floor",
@@ -243,18 +41,15 @@ const STRATA = [
     hint: "Hover to hear the floor.",
     style: { left: "69%", top: "42%" },
     float: { duration: "6.9s", delay: "2.3s" },
-    localX: 7,
-    localY: -6,
+    anchor: { x: 76, y: 76 },
   },
 ];
 
 const LEDGER = [
-  { key: "Terrain", value: "PlaneGeometry, 300×300, 200×200 segments" },
-  { key: "Displacement", value: "Vertex shader, 5-octave fbm, no CPU geometry work" },
-  { key: "Shading", value: "Blinn-Phong + exponential fog, one directional sun" },
+  { key: "Background", value: "Single looping video, forest floor" },
   { key: "Sound", value: "Web Audio API, 3 synthesized layers" },
-  { key: "Samples", value: "None" },
-  { key: "Filaments", value: "SVG, reprojected every frame" },
+  { key: "Samples", value: "None (audio)" },
+  { key: "Filaments", value: "SVG, cursor-parallax, redrawn every frame" },
   { key: "Latency", value: "One frame" },
 ];
 
@@ -280,7 +75,7 @@ const TOOLS = [
   {
     cat: "Acoustic treatment",
     name: "Broadband absorption panels",
-    line: "Kills the room, so what you hear on the site is the terrain, not ours.",
+    line: "Kills the room, so what you hear on the site is the layers, not ours.",
     flag: "Affiliate · 4%",
   },
   {
@@ -394,21 +189,22 @@ function setupForestFloor(ctx: AudioContext, master: GainNode, noiseBuffer: Audi
 
 export default function UnderstoryPage() {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const soundPillRef = useRef<HTMLButtonElement | null>(null);
   const ctaRef = useRef<HTMLButtonElement | null>(null);
   const muteRef = useRef<HTMLButtonElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const pathRefs = useRef<(SVGPathElement | null)[]>([null, null, null]);
   const circleRefs = useRef<(SVGCircleElement | null)[]>([null, null, null]);
+  const haloRefs = useRef<(SVGCircleElement | null)[]>([null, null, null]);
   const cardRefs = useRef<(HTMLElement | null)[]>([null, null, null]);
 
-  const threeRef = useRef<any>(null);
   const audioRef = useRef<any>(null);
   const soundOnRef = useRef(false);
   const reducedMotionRef = useRef(false);
   const showFilamentsRef = useRef(true);
 
-  /* ---- three.js scene ---- */
+  /* ---- background video + tethered filaments ---- */
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
@@ -418,6 +214,10 @@ export default function UnderstoryPage() {
     const onReduceChange = () => {
       reducedMotionRef.current = reduceQuery.matches;
       document.documentElement.classList.toggle("u-reduce-motion", reduceQuery.matches);
+      if (videoRef.current) {
+        if (reduceQuery.matches) videoRef.current.pause();
+        else videoRef.current.play().catch(() => {});
+      }
     };
     onReduceChange();
     reduceQuery.addEventListener?.("change", onReduceChange);
@@ -430,91 +230,17 @@ export default function UnderstoryPage() {
     onNarrowChange();
     narrowQuery.addEventListener?.("change", onNarrowChange);
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 400);
-    camera.position.set(0, 5.2, 26);
-    camera.lookAt(0, 1, 0);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    mount.appendChild(renderer.domElement);
-
-    const geometry = new THREE.PlaneGeometry(300, 300, 200, 200);
-    const terrainMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uSunX: { value: 0 },
-        uAnchors: { value: [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()] },
-        uLevels: { value: [0, 0, 0] },
-      },
-      vertexShader: TERRAIN_VERTEX,
-      fragmentShader: TERRAIN_FRAGMENT,
-    });
-    const terrainMesh = new THREE.Mesh(geometry, terrainMaterial);
-    terrainMesh.rotation.x = -Math.PI / 2;
-    terrainMesh.position.set(0, -2.4, -8);
-    scene.add(terrainMesh);
-    terrainMesh.updateMatrixWorld(true);
-
-    // Anchors: computed once, in the terrain's own ground truth, then
-    // carried to world space through the mesh's actual matrix — so the
-    // cards tether to precisely the ground the shader draws.
-    const anchorWorlds: THREE.Vector3[] = STRATA.map((s) => {
-      const h = terrainHeightJS(s.localX, s.localY);
-      const local = new THREE.Vector3(s.localX, s.localY, h);
-      return terrainMesh.localToWorld(local.clone());
-    });
-    anchorWorlds.forEach((w, i) => {
-      terrainMaterial.uniforms.uAnchors.value[i].set(w.x, w.z);
-    });
-
-    // Spores
-    const SPORE_COUNT = 500;
-    const sporePositions = new Float32Array(SPORE_COUNT * 3);
-    const sporeSeeds = new Float32Array(SPORE_COUNT);
-    for (let i = 0; i < SPORE_COUNT; i++) {
-      sporePositions[i * 3] = (Math.random() - 0.5) * 32;
-      sporePositions[i * 3 + 1] = (Math.random() - 0.5) * 34;
-      sporePositions[i * 3 + 2] = -6 + Math.random() * 22;
-      sporeSeeds[i] = Math.random();
-    }
-    const sporeGeometry = new THREE.BufferGeometry();
-    sporeGeometry.setAttribute("position", new THREE.BufferAttribute(sporePositions, 3));
-    sporeGeometry.setAttribute("aSeed", new THREE.BufferAttribute(sporeSeeds, 1));
-    const sporeMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uPixelRatio: { value: renderer.getPixelRatio() },
-      },
-      vertexShader: SPORE_VERTEX,
-      fragmentShader: SPORE_FRAGMENT,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const spores = new THREE.Points(sporeGeometry, sporeMaterial);
-    spores.position.set(0, 0, -8);
-    scene.add(spores);
-
+    // Cursor position, normalized to [-1, 1]. Drives the filament parallax —
+    // the only thing standing in for the old camera drift.
     const mouseNorm = { x: 0, y: 0 };
-    const camCurrent = { x: 0, y: 0 };
-    const levels = [0, 0, 0];
-    const levelTargets = [0, 0, 0];
+    const PARALLAX_X = 22;
+    const PARALLAX_Y = 14;
 
     const onPointerMove = (e: PointerEvent) => {
       mouseNorm.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouseNorm.y = (e.clientY / window.innerHeight) * 2 - 1;
     };
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-
-    const onResize = () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      sporeMaterial.uniforms.uPixelRatio.value = renderer.getPixelRatio();
-    };
-    window.addEventListener("resize", onResize);
 
     const onScroll = () => {
       const vh = window.innerHeight || 1;
@@ -525,21 +251,22 @@ export default function UnderstoryPage() {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
 
-    const projected = new THREE.Vector3();
     const updateFilaments = () => {
       if (!showFilamentsRef.current || !svgRef.current) return;
       for (let i = 0; i < 3; i++) {
         const card = cardRefs.current[i];
         const path = pathRefs.current[i];
         const circle = circleRefs.current[i];
+        const halo = haloRefs.current[i];
         if (!card || !path || !circle) continue;
+
         const rect = card.getBoundingClientRect();
         const x1 = rect.left + rect.width / 2;
         const y1 = rect.bottom - 6;
 
-        projected.copy(anchorWorlds[i]).project(camera);
-        const x2 = (projected.x * 0.5 + 0.5) * window.innerWidth;
-        const y2 = (1 - (projected.y * 0.5 + 0.5)) * window.innerHeight;
+        const anchor = STRATA[i].anchor;
+        const x2 = (anchor.x / 100) * window.innerWidth + mouseNorm.x * PARALLAX_X;
+        const y2 = (anchor.y / 100) * window.innerHeight + mouseNorm.y * PARALLAX_Y;
 
         const cx = (x1 + x2) / 2;
         const cy = (y1 + y2) / 2 - Math.abs(x2 - x1) * 0.12 - 26;
@@ -547,48 +274,30 @@ export default function UnderstoryPage() {
         path.setAttribute("d", `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`);
         circle.setAttribute("cx", String(x2));
         circle.setAttribute("cy", String(y2));
+        if (halo) {
+          halo.setAttribute("cx", String(x2));
+          halo.setAttribute("cy", String(y2));
+        }
       }
     };
 
     let raf = 0;
-    let t = 0;
-    const animate = () => {
-      raf = requestAnimationFrame(animate);
-      if (!reducedMotionRef.current) {
-        t += 0.016;
-        camCurrent.x += (mouseNorm.x * 3.4 - camCurrent.x) * 0.055;
-        camCurrent.y += (-mouseNorm.y * 1.5 - camCurrent.y) * 0.055;
-        camera.position.x = camCurrent.x;
-        camera.position.y = 5.2 + camCurrent.y;
-        camera.lookAt(0, 1, -2);
-        terrainMaterial.uniforms.uTime.value = t;
-        terrainMaterial.uniforms.uSunX.value = mouseNorm.x;
-        sporeMaterial.uniforms.uTime.value = t;
-        for (let i = 0; i < 3; i++) {
-          levels[i] += (levelTargets[i] - levels[i]) * 0.08;
-          terrainMaterial.uniforms.uLevels.value[i] = levels[i];
-        }
-      }
-      renderer.render(scene, camera);
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
       updateFilaments();
     };
-    animate();
-
-    threeRef.current = { levelTargets };
+    if (!reducedMotionRef.current) {
+      tick();
+    } else {
+      updateFilaments();
+    }
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
       reduceQuery.removeEventListener?.("change", onReduceChange);
       narrowQuery.removeEventListener?.("change", onNarrowChange);
-      geometry.dispose();
-      terrainMaterial.dispose();
-      sporeGeometry.dispose();
-      sporeMaterial.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
     };
   }, []);
 
@@ -722,7 +431,7 @@ export default function UnderstoryPage() {
   const handleCardEnter = useCallback(
     (i: number, layerKey: string) => {
       cardRefs.current[i]?.classList.add("is-active");
-      if (threeRef.current) threeRef.current.levelTargets[i] = 1;
+      haloRefs.current[i]?.classList.add("is-active");
       rampLayer(layerKey, true);
     },
     [rampLayer]
@@ -730,7 +439,7 @@ export default function UnderstoryPage() {
   const handleCardLeave = useCallback(
     (i: number, layerKey: string) => {
       cardRefs.current[i]?.classList.remove("is-active");
-      if (threeRef.current) threeRef.current.levelTargets[i] = 0;
+      haloRefs.current[i]?.classList.remove("is-active");
       rampLayer(layerKey, false);
     },
     [rampLayer]
@@ -757,7 +466,22 @@ export default function UnderstoryPage() {
     <>
       <style>{CSS}</style>
       <div className="u-page">
-        <div ref={mountRef} className="u-scene" aria-hidden="true" />
+        <div ref={mountRef} className="u-scene" aria-hidden="true">
+          <video
+            ref={videoRef}
+            className="u-scene-video"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            tabIndex={-1}
+          >
+            <source src="/videos/forest-floor-loop.webm" type="video/webm" />
+            <source src="/videos/forest-floor-loop.mp4" type="video/mp4" />
+          </video>
+          <div className="u-scene-grade" />
+        </div>
 
         <nav className="u-nav">
           <span className="u-wordmark">Understory</span>
@@ -778,7 +502,7 @@ export default function UnderstoryPage() {
 
         <header className="u-hero">
           <div className="u-hero-copy">
-            <p className="u-eyebrow">Live · forest floor · 41 dB</p>
+            <p className="u-eyebrow">Forest floor loop · live audio · 41 dB</p>
             <h1 className="u-headline">
               The quietest layer
               <br />
@@ -787,9 +511,9 @@ export default function UnderstoryPage() {
               <em>on your desk.</em>
             </h1>
             <p className="u-lede">
-              The sound below is synthesised in your browser from the same terrain rendered behind
-              this page — no loops, no sample library. Move the mesh, and the light and the layers
-              move with it.
+              What you're looking at is footage. What you're hearing isn't: the soundscape below is
+              synthesised in your browser, layer by layer, the moment you turn it on — no loops, no
+              sample library.
             </p>
             <div className="u-cta-row">
               <button ref={ctaRef} className="u-cta-solid" onClick={toggleSound} aria-pressed="false">
@@ -803,8 +527,18 @@ export default function UnderstoryPage() {
 
           <svg ref={svgRef} className="u-filaments" aria-hidden="true">
             {STRATA.map((_, i) => (
+              <circle
+                key={`halo-${i}`}
+                ref={(el) => {
+                  haloRefs.current[i] = el;
+                }}
+                className="u-filament-halo"
+                r="10"
+              />
+            ))}
+            {STRATA.map((_, i) => (
               <path
-                key={i}
+                key={`path-${i}`}
                 ref={(el) => {
                   pathRefs.current[i] = el;
                 }}
@@ -813,7 +547,7 @@ export default function UnderstoryPage() {
             ))}
             {STRATA.map((_, i) => (
               <circle
-                key={i}
+                key={`dot-${i}`}
                 ref={(el) => {
                   circleRefs.current[i] = el;
                 }}
@@ -867,19 +601,20 @@ export default function UnderstoryPage() {
 
         <section id="field-notes" className="u-notes">
           <div className="u-notes-left">
-            <h2 className="u-reveal">Nothing here is a recording.</h2>
+            <h2 className="u-reveal">What you hear was never recorded.</h2>
             <p className="u-reveal">
-              The ground behind this page is generated the moment it loads: a flat mesh, displaced by
-              layered noise, running entirely on the graphics card. There is no scanned terrain, no
-              photograph, no video loop underneath it — every hollow and ridge comes out of the same
-              handful of numbers, recomputed for every vertex, every frame.
+              The video behind this page is a single looping clip of a forest floor, shot once and
+              never touched since. It sets the scene — nothing more, and we're not pretending
+              otherwise.
             </p>
             <p className="u-reveal">
-              The three glass cards are tethered to real points on that ground. Each frame, we take
-              their anchor coordinates, run them through the camera's own projection, and redraw the
-              thread between card and terrain from scratch. When you move the mouse, the camera drifts,
-              the anchors shift under it, and the threads stretch and bow to keep up — because they are
-              recalculated, not animated.
+              The sound is a different matter. Three layers run continuously through the Web Audio
+              API: tuned oscillators for the canopy, filtered noise for the understory, and filtered
+              noise with irregularly scheduled cricket bursts for the forest floor. None of it is
+              sampled. The three glass cards are tethered to fixed points over the footage; each frame
+              we redraw the thread between card and anchor from the cursor position, so the lines
+              stretch and bow as you move — recalculated, not animated. Hovering a card doesn't play a
+              clip. It opens a gain node on a layer that was already running.
             </p>
           </div>
           <dl className="u-ledger u-reveal">
@@ -969,10 +704,28 @@ const CSS = `
   position: fixed;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
+  background: var(--peat);
   transition: opacity 0.2s linear;
   pointer-events: none;
 }
-.u-scene canvas { display: block; }
+.u-scene-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.u-scene-grade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgba(8, 13, 11, 0.55) 0%, rgba(8, 13, 11, 0.15) 35%, rgba(8, 13, 11, 0.75) 100%),
+    var(--loam);
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
 
 /* Nav */
 .u-nav {
@@ -1127,6 +880,23 @@ const CSS = `
   fill: var(--chanterelle);
   filter: drop-shadow(0 0 6px rgba(224, 177, 92, 0.8));
   opacity: 0.85;
+}
+.u-filament-halo {
+  fill: none;
+  stroke: var(--chanterelle);
+  stroke-width: 1.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transition: opacity 0.3s ease;
+}
+.u-filament-halo.is-active {
+  opacity: 0.9;
+  animation: haloPulse 1.4s ease-in-out infinite;
+}
+@keyframes haloPulse {
+  0% { transform: scale(0.6); opacity: 0.7; }
+  100% { transform: scale(2.4); opacity: 0; }
 }
 
 /* Cards */
@@ -1435,10 +1205,12 @@ const CSS = `
   .u-eq span { animation: none; height: 30%; }
   .u-vu span { animation: none; }
   .u-reveal { transition: none; }
+  .u-filament-halo { animation: none; }
   .u-card, .u-cta-solid, .u-tool-arrow, .u-scene { transition: none; }
 }
 html.u-reduce-motion .u-card-anchor { animation: none; }
 html.u-reduce-motion .u-eq span { animation: none; height: 30%; }
 html.u-reduce-motion .u-vu span { animation: none; }
 html.u-reduce-motion .u-reveal { transition: none; }
+html.u-reduce-motion .u-filament-halo { animation: none; }
 `;
